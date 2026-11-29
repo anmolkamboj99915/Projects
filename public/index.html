@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autonomous Development Agent</title><style>
+:root{color-scheme:dark;font:15px system-ui;background:#0b1020;color:#e8ecf5}*{box-sizing:border-box}body{margin:0;padding:24px;max-width:980px;margin:auto}.card{background:#141c30;border:1px solid #293550;border-radius:14px;padding:20px;margin:16px 0}h1{font-size:25px;margin:0 0 6px}p{color:#aab6cc;line-height:1.5}label{display:block;margin:14px 0 6px;color:#cbd5e1}input,textarea{width:100%;padding:12px;border-radius:8px;border:1px solid #40506e;background:#0c1426;color:#fff}textarea{min-height:120px;resize:vertical}button{padding:11px 18px;border:0;border-radius:8px;background:#4e7df0;color:white;font-weight:650;margin:12px 8px 0 0;cursor:pointer}button.stop{background:#9d3447}.muted{color:#9aa9c1}.log{border-bottom:1px solid #293550;padding:10px 0;overflow-wrap:anywhere}.success{color:#83d6a4}.error{color:#ff9b9b}.status{font-weight:700}small{color:#9aa9c1}
+</style></head><body>
+<h1>Autonomous Development Agent</h1><p>Start a bounded development run from your phone. The agent creates a branch and pull request; it never merges changes automatically.</p>
+<div class="card"><div id="status" class="status">Connecting…</div><div id="config" class="muted"></div>
+<label>GitHub repository (owner/name)</label><input id="repo" placeholder="yourname/project-repo">
+<label>Development goal / project instructions</label><textarea id="task" placeholder="Continue development: inspect the project, identify the next useful improvement, implement a small safe change, and repeat. Preserve unrelated code."></textarea>
+<label>Maximum cycles (1–20)</label><input id="cycles" type="number" min="1" max="20" value="8">
+<button onclick="start()">Start development</button><button class="stop" onclick="stop()">Stop</button>
+<p><small>Server secrets are configured in Render environment variables. Do not paste API keys here.</small></p></div>
+<div class="card"><h3>Activity log</h3><div id="logs" class="muted">No activity yet.</div></div>
+<script>
+const headers={"Authorization":"Bearer "+(sessionStorage.getItem("dashpass")||"") ,"Content-Type":"application/json"};
+async function auth(){if(!sessionStorage.getItem("dashpass")){const p=prompt("Dashboard password");if(p===null)return false;sessionStorage.setItem("dashpass",p);headers.Authorization="Bearer "+p;}return true}
+async function api(url,opts={}){await auth();headers.Authorization="Bearer "+sessionStorage.getItem("dashpass");let r=await fetch(url,{...opts,headers:{...headers,...opts.headers}});if(r.status===401){sessionStorage.removeItem("dashpass");throw Error("Incorrect dashboard password; refresh and try again.");}return r.json()}
+async function refresh(){try{const s=await api("/api/status");document.getElementById("status").textContent=s.running?"RUNNING — cycle "+(s.job?.completed||0)+"/"+(s.job?.maxCycles||"?"):"IDLE";document.getElementById("config").textContent=s.running?"Repository: "+s.job.repo:"Ready when configured";document.getElementById("logs").innerHTML=s.logs.map(x=>'<div class="log '+x.type+'"><small>'+new Date(x.at).toLocaleString()+'</small><br>'+esc(x.message)+'</div>').join("")||"No activity yet.";}catch(e){document.getElementById("status").textContent=e.message;}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function start(){try{const r=await api("/api/start",{method:"POST",body:JSON.stringify({repo:document.getElementById("repo").value.trim(),task:document.getElementById("task").value,maxCycles:Number(document.getElementById("cycles").value)})});if(!r.ok)alert(r.error||"Could not start");refresh();}catch(e){alert(e.message)}}
+async function stop(){try{await api("/api/stop",{method:"POST",body:"{}"});refresh()}catch(e){alert(e.message)}}
+refresh();setInterval(refresh,5000);
+</script></body></html>
