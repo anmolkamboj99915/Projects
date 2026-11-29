@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: autonomous-development-agent
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: DASHBOARD_PASSWORD
+        generateValue: true
+      - key: OPENAI_MODEL
+        value: gpt-4.1
